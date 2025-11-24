@@ -1,1 +1,48 @@
 @import "tailwindcss";
+
+/* Boho Color Palette */
+:root {
+  --terracotta: #E07856;
+  --sage: #9CAF88;
+  --cream: #F5F1E8;
+  --sand: #D4C5B0;
+  --clay: #C67B5C;
+  --olive: #7A8450;
+  --taupe: #B39B8D;
+  --warm-white: #FFFCF7;
+  --charcoal: #4A4238;
+}
+
+/* Custom Scrollbar */
+::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+
+::-webkit-scrollbar-track {
+  background: var(--cream);
+}
+
+::-webkit-scrollbar-thumb {
+  background: var(--taupe);
+  border-radius: 8px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: var(--clay);
+}
+
+/* Smooth animations */
+* {
+  scroll-behavior: smooth;
+}
+
+/* Organic shapes utility */
+.organic-blob {
+  border-radius: 63% 37% 54% 46% / 55% 48% 52% 45%;
+}
+
+/* Soft shadow */
+.soft-shadow {
+  box-shadow: 0 4px 20px rgba(74, 66, 56, 0.08);
+}

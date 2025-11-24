@@ -1,0 +1,150 @@
+version: '3.8'
+
+services:
+  # MongoDB
+  mongodb:
+    image: mongo:7
+    container_name: ig-memory-bot-mongodb
+    restart: unless-stopped
+    ports:
+      - "27017:27017"
+    volumes:
+      - mongodb_data:/data/db
+    environment:
+      MONGO_INITDB_DATABASE: ig-memory-bot
+    networks:
+      - ig-memory-bot
+
+  # Redis (for BullMQ)
+  redis:
+    image: redis:7-alpine
+    container_name: ig-memory-bot-redis
+    restart: unless-stopped
+    ports:
+      - "6379:6379"
+    volumes:
+      - redis_data:/data
+    networks:
+      - ig-memory-bot
+
+  # Meilisearch
+  meilisearch:
+    image: getmeili/meilisearch:v1.5
+    container_name: ig-memory-bot-meilisearch
+    restart: unless-stopped
+    ports:
+      - "7700:7700"
+    volumes:
+      - meilisearch_data:/meili_data
+    environment:
+      MEILI_MASTER_KEY: masterKey
+      MEILI_ENV: development
+    networks:
+      - ig-memory-bot
+
+  # MinIO (optional object storage)
+  minio:
+    image: minio/minio:latest
+    container_name: ig-memory-bot-minio
+    restart: unless-stopped
+    ports:
+      - "9000:9000"
+      - "9001:9001"
+    volumes:
+      - minio_data:/data
+    environment:
+      MINIO_ROOT_USER: minioadmin
+      MINIO_ROOT_PASSWORD: minioadmin
+    command: server /data --console-address ":9001"
+    networks:
+      - ig-memory-bot
+
+  # Mock Instagram API (for development)
+  mock-instagram-api:
+    build:
+      context: .
+      dockerfile: Dockerfile.mock
+    container_name: ig-memory-bot-mock-api
+    restart: unless-stopped
+    ports:
+      - "3001:3001"
+    networks:
+      - ig-memory-bot
+
+  # Backend API
+  backend:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: ig-memory-bot-backend
+    restart: unless-stopped
+    ports:
+      - "3000:3000"
+    environment:
+      NODE_ENV: development
+      PORT: 3000
+      MONGODB_URI: mongodb://mongodb:27017/ig-memory-bot
+      REDIS_HOST: redis
+      REDIS_PORT: 6379
+      MEILI_HOST: http://meilisearch:7700
+      MEILI_MASTER_KEY: masterKey
+      INSTAGRAM_API_BASE_URL: http://mock-instagram-api:3001
+      MINIO_ENABLED: ${MINIO_ENABLED:-false}
+      MINIO_ENDPOINT: minio
+      MINIO_PORT: 9000
+      MINIO_ACCESS_KEY: minioadmin
+      MINIO_SECRET_KEY: minioadmin
+      VISION_API_ENABLED: ${VISION_API_ENABLED:-false}
+      JWT_SECRET: ${JWT_SECRET:-your-super-secret-jwt-key}
+      ENCRYPTION_KEY: ${ENCRYPTION_KEY:-your-32-character-encryption-key}
+    volumes:
+      - ./src:/app/src
+      - ./uploads:/app/uploads
+      - ./google-credentials.json:/app/google-credentials.json:ro
+    depends_on:
+      - mongodb
+      - redis
+      - meilisearch
+      - mock-instagram-api
+    networks:
+      - ig-memory-bot
+    command: npm run dev
+
+  # Worker (background jobs)
+  worker:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: ig-memory-bot-worker
+    restart: unless-stopped
+    environment:
+      NODE_ENV: development
+      MONGODB_URI: mongodb://mongodb:27017/ig-memory-bot
+      REDIS_HOST: redis
+      REDIS_PORT: 6379
+      MEILI_HOST: http://meilisearch:7700
+      MEILI_MASTER_KEY: masterKey
+      INSTAGRAM_API_BASE_URL: http://mock-instagram-api:3001
+      VISION_API_ENABLED: ${VISION_API_ENABLED:-false}
+      ENCRYPTION_KEY: ${ENCRYPTION_KEY:-your-32-character-encryption-key}
+      ENABLE_SCHEDULED_SYNC: ${ENABLE_SCHEDULED_SYNC:-false}
+    volumes:
+      - ./src:/app/src
+      - ./google-credentials.json:/app/google-credentials.json:ro
+    depends_on:
+      - mongodb
+      - redis
+      - meilisearch
+    networks:
+      - ig-memory-bot
+    command: npm run worker
+
+networks:
+  ig-memory-bot:
+    driver: bridge
+
+volumes:
+  mongodb_data:
+  redis_data:
+  meilisearch_data:
+  minio_data:
